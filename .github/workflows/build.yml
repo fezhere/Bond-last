@@ -1,0 +1,51 @@
+name: Build BOND Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract BOND_Final.zip
+        run: |
+          set -e
+          ZIP_FILE="BOND_Final.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            ZIP_FILE=$(ls BOND*.zip 2>/dev/null | head -n 1 || true)
+          fi
+          rm -rf extracted_bond
+          mkdir -p extracted_bond
+          unzip -q -o "$ZIP_FILE" -d extracted_bond
+          if [ -d "extracted_bond/BOND_Project" ]; then
+            cp -rf extracted_bond/BOND_Project/. .
+          else
+            cp -rf extracted_bond/. .
+          fi
+          rm -rf extracted_bond
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.6'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOND-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
